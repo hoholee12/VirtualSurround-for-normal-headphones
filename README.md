@@ -28,6 +28,11 @@ chorus(1~3)/flanger(1~3) (disco stuff)
 
 gargle(1~3)/distortion(1~4) (edm stuff)
 ```
+
+Static profiles use bundled, pre-rendered convolution IRs for compressor/reverb, echo, echo EX, chorus, and distortion. The app extracts the selected IR into Equalizer APO's config folder and keeps the EQ and volume sliders as APO filters. Flanger and gargle remain on their existing live-response config paths.
+
+To regenerate the bundled static IR library, run `python VEFX_IR_Generator/generate_ir.py --build-library WindowsApplication1/WindowsApplication1/IRs` from the repository root.
+
 click effector on/off button to turn it on/off
 
 click vefx change button to change sound profiles

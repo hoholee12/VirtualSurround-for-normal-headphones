@@ -9,37 +9,6 @@ import argparse
 
 
 # ---------------------------------------------------------------------------
-# Biquad filter helpers
-# ---------------------------------------------------------------------------
-
-def _low_shelf(sr, f0, db):
-    A = 10.0 ** (db / 40.0)
-    w0 = 2.0 * np.pi * f0 / sr
-    alpha = np.sin(w0) / 2.0 * np.sqrt(2.0)
-    c, sA = np.cos(w0), np.sqrt(A)
-    b = np.array([A*((A+1)-(A-1)*c+2*sA*alpha), 2*A*((A-1)-(A+1)*c), A*((A+1)-(A-1)*c-2*sA*alpha)])
-    a = np.array([(A+1)+(A-1)*c+2*sA*alpha, -2*((A-1)+(A+1)*c), (A+1)+(A-1)*c-2*sA*alpha])
-    return b / a[0], a / a[0]
-
-def _high_shelf(sr, f0, db):
-    A = 10.0 ** (db / 40.0)
-    w0 = 2.0 * np.pi * f0 / sr
-    alpha = np.sin(w0) / 2.0 * np.sqrt(2.0)
-    c, sA = np.cos(w0), np.sqrt(A)
-    b = np.array([A*((A+1)+(A-1)*c+2*sA*alpha), -2*A*((A-1)+(A+1)*c), A*((A+1)+(A-1)*c-2*sA*alpha)])
-    a = np.array([(A+1)-(A-1)*c+2*sA*alpha, 2*((A-1)-(A+1)*c), (A+1)-(A-1)*c-2*sA*alpha])
-    return b / a[0], a / a[0]
-
-def _peaking(sr, f0, db, Q=1.0):
-    A = 10.0 ** (db / 40.0)
-    w0 = 2.0 * np.pi * f0 / sr
-    alpha = np.sin(w0) / (2.0 * Q)
-    b = np.array([1+alpha*A, -2*np.cos(w0), 1-alpha*A])
-    a = np.array([1+alpha/A, -2*np.cos(w0), 1-alpha/A])
-    return b / a[0], a / a[0]
-
-
-# ---------------------------------------------------------------------------
 # VEFX slider conversions
 # ---------------------------------------------------------------------------
 
@@ -69,17 +38,16 @@ def _graphiceq_points(effect_type, low_eq, high_eq, filter_slider, eq_trim=0):
     return tuple(pts)
 
 
-def _apply_graphiceq(L, R, sr, g_low, g_160, g_2500, g_hi):
-    """Exact EqualizerAPO GraphicEQ: piecewise-linear gain in log-frequency space.
-    Uses a linear-phase FIR; centered convolution removes the group delay."""
+def _apply_graphiceq_curve(L, R, sr, ctrl_hz, ctrl_db):
+    """Apply a GraphicEQ-style log-frequency curve with a centered linear-phase FIR."""
     from scipy import signal as sp
 
-    if max(abs(g_low), abs(g_160), abs(g_2500), abs(g_hi)) < 0.1:
+    if max(abs(value) for value in ctrl_db) < 0.1:
         return L, R
 
     nyq = sr / 2.0
-    ctrl_hz = np.array([1.0, 160.0, 2500.0, 16000.0])
-    ctrl_db = np.array([g_low, g_160, g_2500, g_hi], dtype=np.float64)
+    ctrl_hz = np.asarray(ctrl_hz, dtype=np.float64)
+    ctrl_db = np.asarray(ctrl_db, dtype=np.float64)
 
     # Sample the log-linear curve at 512 log-spaced frequencies
     f   = np.logspace(np.log10(1.0), np.log10(nyq * 0.9999), 512)
@@ -99,18 +67,35 @@ def _apply_graphiceq(L, R, sr, g_low, g_160, g_2500, g_hi):
     return L, R
 
 
+def _apply_graphiceq(L, R, sr, g_low, g_160, g_2500, g_hi):
+    """Apply the VEFX four-point GraphicEQ curve."""
+    return _apply_graphiceq_curve(
+        L, R, sr, [1.0, 160.0, 2500.0, 16000.0],
+        [g_low, g_160, g_2500, g_hi],
+    )
+
+
 def _blend_params(effect_type, s):
     """(blend_delay_ms, direct_weight, blend_weight, apply_bass_eq)."""
     if effect_type == 1:
-        dw = (50 + 50/6*(7-s)) / 100.0 if s >= 3 else 0.83
-        return 0.5, dw, 1.0-dw, True
+        if s >= 3:
+            direct = int(50 + 50/6*(7-s)) / 100.0
+            blend = int(50 - 50/6*(7-s)) / 100.0
+            return 0.5, direct, blend, True
+        return 0.5, 0.83, 0.16, True
     if effect_type == 2:
-        if s >= 3: return 5.0, 0.66 if s == 6 else 0.75, 0.34 if s == 6 else 0.25, True
-        return 0.5, 0.83, 0.17, True
+        if s >= 3:
+            return 5.0, 0.66 if s == 6 else 0.75, 0.33 if s == 6 else 0.25, True
+        return 0.5, 0.83, 0.16, True
     if effect_type == 3: return 0.0, 0.83, 0.17, True
     if effect_type == 4:
-        dw = (50 + 50/6*(6-s))/100.0 if s >= 3 else (50 + 50/6*s)/100.0
-        return 33.0, dw, 1.0-dw, False
+        if s >= 3:
+            direct = int(50 + 50/6*(6-s)) / 100.0
+            blend = int(50 - 50/6*(6-s)) / 100.0
+            return 33.0, direct, blend, False
+        direct = int(50 + 50/6*s) / 100.0
+        blend = int(50 - 50/6*s) / 100.0
+        return 0.0, direct, blend, False
     if effect_type == 5: return 0.0, 0.58, 0.41, False
     return 0.0, 1.0, 0.0, False   # type 6: EQ only
 
@@ -188,7 +173,7 @@ def _reverb_taps(effect_type, s):
 def generate_ir(
     effect_type=1, effect_depth=3, low_eq=3, high_eq=3,
     filter_slider=3, volume=3, channel=1,
-    sample_rate=48000, duration=None, eq_trim=12,
+    sample_rate=48000, duration=None, eq_trim=0, apply_output_eq=True,
 ):
     """
     Generate a convolution IR from VEFX slider values.
@@ -199,12 +184,24 @@ def generate_ir(
     low_eq        0-6  160 Hz band     ('slider2')
     high_eq       0-6  2500 Hz band    ('slider3')
     filter_slider 0-6  bass/treble     ('slider4')
-    volume/channel     not encoded in the IR (kept for API parity)
+    volume              retained for preset/API parity; the app keeps its
+                        master preamp as a normal Equalizer APO command
+    channel             only stereo (1) is represented by this generator
+    apply_output_eq     apply the four-point GraphicEQ; disable for app-bundled
+                        IRs, where the slider program keeps that GraphicEQ live
+    eq_trim             optional non-VEFX EQ correction (default 0)
 
     Reverb/echo taps loop to natural silence (-80 dB).
     A smooth exponential tail fills in the density beyond discrete taps.
     """
     from scipy import signal as sp
+
+    if effect_type == 4 and effect_depth < 3:
+        raise ValueError("FLANGER is live-modulated and should keep using the slider's existing config")
+    if effect_type == 5 and effect_depth >= 4:
+        raise ValueError("GARGLE is live-modulated and should keep using the slider's existing config")
+    if channel != 1:
+        raise ValueError("Only stereo channel mode (1) can be rendered as a stereo IR")
 
     s = effect_depth
 
@@ -234,11 +231,10 @@ def generate_ir(
             bt = np.zeros(n)
             bt[bi] = bw * main_lin
             if use_bass_eq:
-                # GraphicEQ 1 12; 160 12; 250 6; 2500 -6
-                b, a = _low_shelf(sample_rate, 200.0, 12.0)
-                bt = sp.lfilter(b, a, bt)
-                b, a = _peaking(sample_rate, 2500.0, -6.0, Q=0.7)
-                bt = sp.lfilter(b, a, bt)
+                bt, _ = _apply_graphiceq_curve(
+                    bt, bt, sample_rate, [1.0, 160.0, 250.0, 2500.0],
+                    [12.0, 12.0, 6.0, -6.0],
+                )
             L += bt; R += bt
 
     L_taps, R_taps = _reverb_taps(effect_type, s)
@@ -258,22 +254,20 @@ def generate_ir(
         for (ms, amp), (ms_r, amp_r) in zip(taps_L, taps_R):
             Li = int(ms   * sample_rate / 1000.0)
             Ri = int(ms_r * sample_rate / 1000.0)
-            if Li < n: direct_L[Li] += amp * dw
-            if Ri < n: direct_R[Ri] += amp_r * dw
+            if Li < n: direct_L[Li] += amp * main_lin * dw
+            if Ri < n: direct_R[Ri] += amp_r * main_lin * dw
             if bw > 0.01:
                 Lb = Li + blend_offset
                 Rb = Ri + blend_offset
-                if Lb < n: blend_src_L[Lb] += amp * bw
-                if Rb < n: blend_src_R[Rb] += amp_r * bw
+                if Lb < n: blend_src_L[Lb] += amp * main_lin * bw
+                if Rb < n: blend_src_R[Rb] += amp_r * main_lin * bw
 
-        # Apply bass EQ to blend components (GraphicEQ 1 12; 160 12; 250 6; 2500 -6)
+        # Apply the blend-path GraphicEQ: 1 12; 160 12; 250 6; 2500 -6.
         if use_bass_eq and bw > 0.01:
-            b, a = _low_shelf(sample_rate, 200.0, 12.0)
-            blend_src_L = sp.lfilter(b, a, blend_src_L)
-            blend_src_R = sp.lfilter(b, a, blend_src_R)
-            b, a = _peaking(sample_rate, 2500.0, -6.0, Q=0.7)
-            blend_src_L = sp.lfilter(b, a, blend_src_L)
-            blend_src_R = sp.lfilter(b, a, blend_src_R)
+            blend_src_L, blend_src_R = _apply_graphiceq_curve(
+                blend_src_L, blend_src_R, sample_rate,
+                [1.0, 160.0, 250.0, 2500.0], [12.0, 12.0, 6.0, -6.0],
+            )
 
         # Echo taps: separate bass and upper speaker path filters.
         # Bass path (L3 series): LPF at 160 Hz
@@ -311,22 +305,26 @@ def generate_ir(
         eL, eR = _place_taps_with_blend(L_taps[1:], R_taps[1:], apply_lpf=True)
         L += eL; R += eR
 
-    g_low, g_160, g_2500, g_hi = _graphiceq_points(effect_type, low_eq, high_eq, filter_slider, eq_trim)
-    L, R = _apply_graphiceq(L, R, sample_rate, g_low, g_160, g_2500, g_hi)
+    if apply_output_eq:
+        g_low, g_160, g_2500, g_hi = _graphiceq_points(effect_type, low_eq, high_eq, filter_slider, eq_trim)
+        L, R = _apply_graphiceq(L, R, sample_rate, g_low, g_160, g_2500, g_hi)
 
     # Distortion low-pass (type 5, depth < 4)
     if effect_type == 5 and s < 4:
-        cutoff = min(2500.0 + s*1833.0, sample_rate*0.45)
-        sos = sp.butter(4, cutoff/(sample_rate/2.0), btype='low', output='sos')
-        L = sp.sosfilt(sos, L); R = sp.sosfilt(sos, R)
+        cutoff = 2500.0 + s*1833.0
+        gain = 6.0 - s*2.0
+        L, R = _apply_graphiceq_curve(
+            L, R, sample_rate, [1.0, 160.0, cutoff, 8000.0],
+            [gain, gain, gain, -57.0],
+        )
 
     peak = max(np.max(np.abs(L)), np.max(np.abs(R)))
-    if peak > 0:
-        L = (L * 0.9 / peak).astype(np.float32)
-        R = (R * 0.9 / peak).astype(np.float32)
-    else:
-        L = L.astype(np.float32)
-        R = R.astype(np.float32)
+    if peak > 0.999:
+        scale = 0.999 / peak
+        L *= scale
+        R *= scale
+    L = L.astype(np.float32)
+    R = R.astype(np.float32)
 
     return L, R, sample_rate
 
@@ -343,6 +341,37 @@ def save_wav(filename, left, right, sample_rate):
         f.setnchannels(2); f.setsampwidth(2); f.setframerate(sample_rate)
         f.writeframes(stereo.tobytes())
     print('OK {}  {:.2f}s  {} Hz  stereo'.format(filename, len(left)/sample_rate, sample_rate))
+
+
+def generate_static_ir_library(output_directory, sample_rate=48000):
+    """Render the static VEFX effect/depth combinations used by the slider app."""
+    import os
+
+    static_modes = {
+        1: range(7),       # compressor/reverb
+        2: range(7),       # echo/reverb
+        3: range(7),       # echo EX/reverb EX
+        4: range(3, 7),    # chorus; flanger depths 0-2 remain live
+        5: range(4),       # distortion; gargle depths 4-6 remain live
+    }
+    os.makedirs(output_directory, exist_ok=True)
+    for effect_type, depths in static_modes.items():
+        for depth in depths:
+            left, right, sr = generate_ir(
+                effect_type=effect_type,
+                effect_depth=depth,
+                low_eq=3,
+                high_eq=3,
+                filter_slider=3,
+                volume=6,
+                channel=1,
+                sample_rate=sample_rate,
+                apply_output_eq=False,
+            )
+            filename = os.path.join(
+                output_directory, 'ir_et{}_ed{}.wav'.format(effect_type, depth),
+            )
+            save_wav(filename, left, right, sr)
 
 
 if __name__ == '__main__':
@@ -363,9 +392,15 @@ if __name__ == '__main__':
     p.add_argument('--output',       '-o',    type=str)
     p.add_argument('--vefx',         type=str, metavar='ET ED LE HE FI VOL CHAN BGFX',
                    help='Parse preset string "et ed le he fi vol chan bgfx" (e.g., "1 5 4 5 6 5 1 0")')
-    p.add_argument('--eq-trim',      type=float, default=12.0, metavar='dB',
-                   help='EQ correction: [-p,-p/2,0,-p/2] dB at [1Hz,160Hz,2500Hz,16kHz] (default 12)')
+    p.add_argument('--eq-trim',      type=float, default=0.0, metavar='dB',
+                   help='Optional non-VEFX EQ correction (default 0)')
+    p.add_argument('--build-library', type=str, metavar='DIRECTORY',
+                   help='Render the bundled static effect/depth WAV library into DIRECTORY')
     args = p.parse_args()
+
+    if args.build_library:
+        generate_static_ir_library(args.build_library, args.sample_rate)
+        raise SystemExit(0)
 
     # Parse --vefx preset string if provided
     if args.vefx:

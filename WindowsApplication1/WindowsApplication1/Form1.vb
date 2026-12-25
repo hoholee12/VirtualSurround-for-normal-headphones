@@ -153,6 +153,7 @@ Public Class Form1
     ' Preset management variables
     Private Shared customPresets As New Dictionary(Of String, PresetData)
     Private Shared ReadOnly configFilePath As String = System.IO.Path.Combine(Application.StartupPath, "config.json")
+    Private Shared ReadOnly extractedStaticIrPaths As New HashSet(Of String)(StringComparer.OrdinalIgnoreCase)
 
     ' Device refresh timer
     Private WithEvents deviceRefreshTimer As New Timer()
@@ -193,12 +194,11 @@ Public Class Form1
         End Using
     End Sub
 
-    Public Shared temp_thread As System.Threading.Thread
+    Private Shared temp_thread As System.Threading.Thread
     Public Shared menu_thread As System.Threading.Thread
-    Public Shared temp_file() As String
-    Public Shared temp_file2() As String
-    Public Shared eq_only_file(124) As String
-    Public Shared gargle_file = New String() {
+    Private Shared temp_file() As String
+    Private Shared temp_file2() As String
+    Private Shared liveGargleConfig = New String() {
 "",
 "#GARGLE",
 "",
@@ -323,7 +323,7 @@ Public Class Form1
 "",
 "",
 ""}
-    Public Shared chorus_file = New String() {
+    Private Shared liveFlangerConfig = New String() {
 "",
 "#CHORUS",
 "",
@@ -448,385 +448,6 @@ Public Class Form1
 "",
 "",
 ""}
-    Public Shared echo_file = New String() {
-    "",
-"#ECHO",
-"",
-"Preamp: 0dB",
-"",
-"",
-"",
-"",
-"",
-"",
-"",
-"",
-"",
-"",
-"",
-"",
-"Device: all",
-"#DELAY SYSTEM<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<",
-"#L1 R1: BASS SPEAKER SYSTEM",
-"#L11 R11: UPPER SPEAKER SYSTEM",
-"",
-"Channel: L1 R1",
-"Preamp: 0dB",
-"",
-"Copy: L99=L1 R99=R1",
-"Channel: L99 R99",
-"GraphicEQ: 1 12; 160 12; 250 6; 2500 -6",
-"Delay: 5ms",
-"#",
-"# LEVEL 1: 83/17",
-"# LEVEL 2: 80/20",
-"# LEVEL 3: 75/25",
-"# LEVEL 4: 67/33",
-"Copy: L1=0.75*L1+0.25*L99 R1=0.75*R1+0.25*R99",
-"Copy: L11=L1 R11=R1",
-"#<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<",
-"",
-"#SURROUND SYSTEM<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<",
-"Channel: L1 R1",
-"GraphicEQ: 1 0; 250 0; 251 -57; 40000 -57",
-"Delay: 0ms",
-"Preamp: -0dB",
-"Channel: L11 R11",
-"GraphicEQ: 1 -57; 250 -57; 251 0; 40000 0",
-"Delay: 0ms",
-"Preamp: -0dB",
-"",
-"#reverb source",
-"Copy: L2=R1 R2=L1 L12=R11 R12=L11",
-"Channel: L2 R2",
-"Delay: 20ms",
-"Preamp: -6dB",
-"Channel: L12 R12",
-"Delay: 20ms",
-"Preamp: -6dB",
-"",
-"#reverb only delay",
-"Channel: R12 R2",
-"Delay: 20ms",
-"",
-"Copy: R3=R2 L3=L2 R13=R12 L13=L12",
-"Channel: L3 R3",
-"GraphicEQ: 1 0; 160 0; 161 -57; 40000 -57",
-"Delay: 40ms",
-"Preamp: -9dB",
-"Channel: L13 R13",
-"GraphicEQ: 1 0; 400 0; 401 -57; 40000 -57",
-"Delay: 40ms",
-"Preamp: -9dB",
-"",
-"Copy: L4=R3 R4=L3 L14=R13 R14=L13",
-"Channel: L4 R4",
-"Delay: 80ms",
-"Preamp: -12dB",
-"Channel: L14 R14",
-"Delay: 80ms",
-"Preamp: -12dB",
-"",
-"Copy: L5=R4 R5=L4 L15=R14 R15=L14",
-"Channel: L5 R5",
-"Delay: 160ms",
-"Preamp: -15dB",
-"Channel: L15 R15",
-"Delay: 160ms",
-"Preamp: -15dB",
-"",
-"Copy: L6=R5 R6=L5 L16=R15 R16=L15",
-"Channel: L6 R6",
-"Delay: 320ms",
-"Preamp: -18dB",
-"Channel: L16 R16",
-"Delay: 320ms",
-"Preamp: -18dB",
-"",
-"#<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<",
-"",
-"#MIXER<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<",
-"",
-"#upper speaker system",
-"Channel: L12 R12",
-"Preamp: -6dB		#set -57 to kill REVERB		12dB maximum",
-"Channel: L13 L14 L15 L16 R13 R14 R15 R16",
-"Preamp: 12dB		#set -57 to kill ECHO		12dB maximum",
-"Copy: L19=L11+L12+L13+L14+L15+L16 R19=R11+R12+R13+R14+R15+R16",
-"",
-"#bass speaker system",
-"Channel: L2 R2",
-"Preamp: -6dB		#set -57 to kill REVERB		12dB maximum",
-"Channel: L3 L4 L5 L6 R3 R4 R5 R6",
-"Preamp: 12dB		#set -57 to kill ECHO		12dB maximum",
-"Copy: L9=L1+L2+L3+L4+L5+L6 R9=R1+R2+R3+R4+R5+R6",
-"",
-"#<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<",
-"",
-"",
-"",
-"",
-"",
-"",
-"",
-"",
-"",
-"",
-""}
-
-    Public Shared echo_ex_file = New String() {
-        "",
-"#ECHO EX",
-"",
-"Preamp: 0dB",
-"",
-"",
-"",
-"",
-"",
-"",
-"",
-"",
-"",
-"",
-"",
-"",
-"Device: all",
-"#DELAY SYSTEM<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<",
-"#L1 R1: BASS SPEAKER SYSTEM",
-"#L11 R11: UPPER SPEAKER SYSTEM",
-"",
-"Channel: L1 R1",
-"Preamp: 0dB",
-"",
-"Copy: L99=L1 R99=R1",
-"Channel: L99 R99",
-"GraphicEQ: 1 12; 160 12; 250 6; 2500 -6",
-"Delay: 0.0ms",
-"#",
-"# LEVEL 1: 83/17",
-"# LEVEL 2: 80/20",
-"# LEVEL 3: 75/25",
-"# LEVEL 4: 67/33",
-"Copy: L1=0.83*L1+0.17*L99 R1=0.83*R1+0.17*R99",
-"Copy: L11=L1 R11=R1",
-"#<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<",
-"",
-"#SURROUND SYSTEM<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<",
-"Channel: L1 R1",
-"GraphicEQ: 1 0; 250 0; 251 -57; 40000 -57",
-"Delay: 0ms",
-"Preamp: -0dB",
-"Channel: L11 R11",
-"GraphicEQ: 1 -57; 250 -57; 251 0; 40000 0",
-"Delay: 0ms",
-"Preamp: -0dB",
-"",
-"#reverb source",
-"Copy: L2=R1 R2=L1 L12=R11 R12=L11",
-"Channel: L2 R2",
-"Delay: 20ms",
-"Preamp: -6dB",
-"Channel: L12 R12",
-"Delay: 20ms",
-"Preamp: -6dB",
-"",
-"#reverb only delay",
-"Channel: R12 R2",
-"Delay: 20ms",
-"",
-"#first reverb",
-"Copy: R3=R2 L3=L2 R13=R12 L13=L12",
-"Channel: L3 R3",
-"GraphicEQ: 1 0; 160 0; 161 -57; 40000 -57",
-"Delay: 320ms",
-"Preamp: -9dB",
-"Channel: L13 R13",
-"GraphicEQ: 1 -57; 400 -57; 401 0; 40000 0",
-"Delay: 320ms",
-"Preamp: -9dB",
-"",
-"Copy: L4=R3 R4=L3 L14=R13 R14=L13",
-"Channel: L4 R4",
-"Delay: 320ms",
-"Preamp: -12dB",
-"Channel: L14 R14",
-"Delay: 320ms",
-"Preamp: -12dB",
-"",
-"Copy: L5=R4 R5=L4 L15=R14 R15=L14",
-"Channel: L5 R5",
-"Delay: 320ms",
-"Preamp: -15dB",
-"Channel: L15 R15",
-"Delay: 320ms",
-"Preamp: -15dB",
-"",
-"Copy: L6=R5 R6=L5 L16=R15 R16=L15",
-"Channel: L6 R6",
-"Delay: 320ms",
-"Preamp: -18dB",
-"Channel: L16 R16",
-"Delay: 320ms",
-"Preamp: -18dB",
-"",
-"#<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<",
-"",
-"#MIXER<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<",
-"",
-"#upper speaker system",
-"Channel: L12 R12",
-"Preamp: -6dB		#set -57 to kill REVERB		12dB maximum",
-"Channel: L13 L14 L15 L16 R13 R14 R15 R16",
-"Preamp: 0dB		#set -57 to kill ECHO		12dB maximum",
-"Copy: L19=L11+L12+L13+L14+L15+L16 R19=R11+R12+R13+R14+R15+R16",
-"",
-"#bass speaker system",
-"Channel: L2 R2",
-"Preamp: -6dB		#set -57 to kill REVERB		12dB maximum",
-"Channel: L3 L4 L5 L6 R3 R4 R5 R6",
-"Preamp: 0dB		#set -57 to kill ECHO		12dB maximum",
-"Copy: L9=L1+L2+L3+L4+L5+L6 R9=R1+R2+R3+R4+R5+R6",
-"",
-"#<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<",
-"",
-"",
-"",
-"",
-"",
-"",
-"",
-"",
-"",
-"",
-""}
-
-    Public Shared compressor_file = New String() {
-"",
-"#COMPRESSOR",
-"",
-"Preamp: 0dB",
-"",
-"",
-"",
-"",
-"",
-"",
-"",
-"",
-"",
-"",
-"",
-"",
-"Device: all",
-"#DELAY SYSTEM<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<",
-"#L1 R1: BASS SPEAKER SYSTEM",
-"#L11 R11: UPPER SPEAKER SYSTEM",
-"",
-"Channel: L1 R1",
-"Preamp: 0dB",
-"",
-"Copy: L99=L1 R99=R1",
-"Channel: L99 R99",
-"GraphicEQ: 1 12; 160 12; 250 6; 2500 -6",
-"Delay: 0.5ms",
-"#",
-"# LEVEL 1: 83/17",
-"# LEVEL 2: 80/20",
-"# LEVEL 3: 75/25",
-"# LEVEL 4: 67/33",
-"Copy: L1=0.83*L1+0.17*L99 R1=0.83*R1+0.17*R99",
-"Copy: L11=L1 R11=R1",
-"#<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<",
-"",
-"#SURROUND SYSTEM<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<",
-"Channel: L1 R1",
-"GraphicEQ: 1 0; 250 0; 251 -57; 40000 -57",
-"Delay: 0ms",
-"Preamp: -0dB",
-"Channel: L11 R11",
-"GraphicEQ: 1 -57; 250 -57; 251 0; 40000 0",
-"Delay: 0ms",
-"Preamp: -0dB",
-"",
-"#reverb source",
-"Copy: L2=R1 R2=L1 L12=R11 R12=L11",
-"Channel: L2 R2",
-"Delay: 20ms",
-"Preamp: -6dB",
-"Channel: L12 R12",
-"Delay: 20ms",
-"Preamp: -6dB",
-"",
-"#reverb only delay",
-"Channel: R12 R2",
-"Delay: 0ms",
-"",
-"Copy: R3=R2 L3=L2 R13=R12 L13=L12",
-"Channel: L3 R3",
-"GraphicEQ: 1 0; 160 0; 161 -57; 40000 -57",
-"Delay: 40ms",
-"Preamp: -9dB",
-"Channel: L13 R13",
-"GraphicEQ: 1 0; 400 0; 401 -57; 40000 -57",
-"Delay: 40ms",
-"Preamp: -9dB",
-"",
-"Copy: L4=R3 R4=L3 L14=R13 R14=L13",
-"Channel: L4 R4",
-"Delay: 80ms",
-"Preamp: -12dB",
-"Channel: L14 R14",
-"Delay: 80ms",
-"Preamp: -12dB",
-"",
-"Copy: L5=R4 R5=L4 L15=R14 R15=L14",
-"Channel: L5 R5",
-"Delay: 160ms",
-"Preamp: -15dB",
-"Channel: L15 R15",
-"Delay: 160ms",
-"Preamp: -15dB",
-"",
-"Copy: L6=R5 R6=L5 L16=R15 R16=L15",
-"Channel: L6 R6",
-"Delay: 320ms",
-"Preamp: -18dB",
-"Channel: L16 R16",
-"Delay: 320ms",
-"Preamp: -18dB",
-"",
-"#<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<",
-"",
-"#MIXER<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<",
-"",
-"#upper speaker system",
-"Channel: L12 R12",
-"Preamp: -6dB		#set -57 to kill REVERB		12dB maximum",
-"Channel: L13 L14 L15 L16 R13 R14 R15 R16",
-"Preamp: -57dB		#set -57 to kill ECHO		12dB maximum",
-"Copy: L19=L11+L12+L13+L14+L15+L16 R19=R11+R12+R13+R14+R15+R16",
-"",
-"#bass speaker system",
-"Channel: L2 R2",
-"Preamp: -6dB		#set -57 to kill REVERB		12dB maximum",
-"Channel: L3 L4 L5 L6 R3 R4 R5 R6",
-"Preamp: -57dB		#set -57 to kill ECHO		12dB maximum",
-"Copy: L9=L1+L2+L3+L4+L5+L6 R9=R1+R2+R3+R4+R5+R6",
-"",
-"#<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<<",
-"",
-"",
-"",
-"",
-"",
-"",
-"",
-"",
-"",
-"",
-""}
-
     Dim config_file_name As String = "C:\Program Files\EqualizerAPO\config\config.txt"
 
     ' Helper function to extract connector name from display name "Connector (Device)"
@@ -904,6 +525,36 @@ Public Class Form1
     Private Function GetVefxFileNameForConnector(connectorName As String) As String
         Dim fileNameSafe As String = connectorName.ToLower().Replace(" ", "_")
         Return "C:\Program Files\EqualizerAPO\config\vefx_" & fileNameSafe & ".txt"
+    End Function
+
+    Private Function GetStaticIrPath(effectType As Integer, effectDepth As Integer) As String
+        Dim fileName As String = "ir_et" & effectType & "_ed" & effectDepth & ".wav"
+        Dim outputPath As String = System.IO.Path.Combine(
+            System.IO.Path.GetDirectoryName(GetVefxFileName()),
+            "vefx_" & fileName
+        )
+
+        If Not extractedStaticIrPaths.Contains(outputPath) OrElse Not System.IO.File.Exists(outputPath) Then
+            Dim resourceName As String = "WindowsApplication1.IRs." & fileName
+            Using resourceStream As System.IO.Stream =
+                System.Reflection.Assembly.GetExecutingAssembly().GetManifestResourceStream(resourceName)
+                If resourceStream Is Nothing Then
+                    Throw New System.IO.FileNotFoundException("Embedded VEFX IR resource was not found.", resourceName)
+                End If
+
+                Using outputStream As New System.IO.FileStream(
+                    outputPath,
+                    System.IO.FileMode.Create,
+                    System.IO.FileAccess.Write,
+                    System.IO.FileShare.Read
+                )
+                    resourceStream.CopyTo(outputStream)
+                End Using
+            End Using
+            extractedStaticIrPaths.Add(outputPath)
+        End If
+
+        Return outputPath
     End Function
 
     ' Helper: Load connector settings from vefx file (or return defaults)
@@ -1263,223 +914,240 @@ Public Class Form1
 
     End Sub
 
-    Public Sub writetostuff(num As Integer, slider As Integer, slider2 As Integer, slider3 As Integer, slider4 As Integer, slider5 As Integer, slider6 As Integer)
-        temp_thread = Nothing
+    Private Function BuildStaticConvolutionConfig(
+        num As Integer,
+        slider As Integer,
+        slider2 As Integer,
+        slider3 As Integer,
+        slider4 As Integer,
+        slider5 As Integer,
+        slider6 As Integer,
+        bgfx As Integer
+    ) As String()
+        Dim lines As New List(Of String)
+        Dim eqFilter As Integer = If(slider4 >= 3, slider4 * 2 - 6, slider4 * 6 - 18)
+        Dim eqLow As Integer = If(slider2 >= 3, slider2 - 3, slider2 * 6 - 18)
+        Dim eqHigh As Integer = If(slider3 >= 3, slider3 - 3, slider3 * 6 - 18)
+        Dim eqText As String
 
-        check_config()
-        Try
-            System.IO.File.Create(GetVefxFileName()).Dispose()
-        Catch x As Exception
-        End Try
-        If effector_on <> 0 Then
-            Select Case num
-                Case 1
-                    temp_file = compressor_file
-                    If slider >= 3 Then
-                        temp_file(33) = "Copy: L1=0." & Int(50 + 50 / 6 * (7 - slider)) & "*L1+0." & Int(50 - 50 / 6 * (7 - slider)) & "*L99 R1=0." & Int(50 + 50 / 6 * (7 - slider)) & "*R1+0." & Int(50 - 50 / 6 * (7 - slider)) & "*R99"
-                        temp_file(22) = "Preamp: " & slider - 3 & "dB"
-                    Else
-                        temp_file(33) = "Copy: L1=0.83*L1+0.16*L99 R1=0.83*R1+0.16*R99"
-                        temp_file(22) = "Preamp: 0dB"
-                    End If
-                Case 2
-                    temp_file = echo_file
-                    temp_file(100) = "Preamp: " & If(slider >= 3, -6, 0) & "dB		#set -57 to kill REVERB		12dB maximum"
-                    temp_file(102) = "Preamp: " & If(slider >= 3, (slider * 4) - 12, 12 - (slider * 4)) & "dB		#set -57 to kill ECHO		12dB maximum"
-                    temp_file(107) = "Preamp: " & If(slider >= 3, -6, 0) & "dB		#set -57 to kill REVERB		12dB maximum"
-                    temp_file(109) = "Preamp: " & If(slider >= 3, (slider * 4) - 12, 12 - (slider * 4)) & "dB		#set -57 to kill ECHO		12dB maximum"
-                    If slider >= 3 Then
-                        temp_file(1) = "#ECHO"
-                        temp_file(22) = "Preamp: 3dB"
-
-                        temp_file(27) = "Delay: 5ms"
-                        If slider = 6 Then
-                            temp_file(33) = "Copy: L1=0.66*L1+0.33*L99 R1=0.66*R1+0.33*R99"
-                        Else
-                            temp_file(33) = "Copy: L1=0.75*L1+0.25*L99 R1=0.75*R1+0.25*R99"
-                        End If
-
-                    Else
-                        temp_file(1) = "#REVERB"
-                        temp_file(22) = "Preamp: 0dB"
-
-                        temp_file(27) = "Delay: 0.5ms"
-                        temp_file(33) = "Copy: L1=0.83*L1+0.16*L99 R1=0.83*R1+0.16*R99"
-                    End If
-                Case 3
-                    temp_file = echo_ex_file
-                    temp_file(101) = "Preamp: " & If(slider >= 3, -6, 0) & "dB		#set -57 to kill REVERB		12dB maximum"
-                    temp_file(103) = "Preamp: " & If(slider >= 3, (slider * 6) - 18, 18 - (slider * 6)) - 15 & "dB		#set -57 to kill ECHO		12dB maximum"
-                    temp_file(108) = "Preamp: " & If(slider >= 3, -6, 0) & "dB		#set -57 to kill REVERB		12dB maximum"
-                    temp_file(110) = "Preamp: " & If(slider >= 3, (slider * 6) - 18, 18 - (slider * 6)) - 15 & "dB		#set -57 to kill ECHO		12dB maximum"
-
-                    If slider >= 3 Then
-                        temp_file(1) = "#ECHO EX"
-                        temp_file(22) = "Preamp: " & slider - 6 & "dB"
-                    Else
-                        temp_file(1) = "#REVERB EX"
-                        temp_file(22) = "Preamp: " & 0 - slider & "dB"
-                    End If
-
-                    temp_file(64) = "Delay: " & Int(240 * slider / 6 + 80) & "ms"
-                    temp_file(68) = "Delay: " & Int(240 * slider / 6 + 80) & "ms"
-
-                    temp_file(73) = "Delay: " & Int(240 * slider / 6 + 80) & "ms"
-                    temp_file(76) = "Delay: " & Int(240 * slider / 6 + 80) & "ms"
-
-                    temp_file(81) = "Delay: " & Int(240 * slider / 6 + 80) & "ms"
-                    temp_file(84) = "Delay: " & Int(240 * slider / 6 + 80) & "ms"
-
-                    temp_file(89) = "Delay: " & Int(240 * slider / 6 + 80) & "ms"
-                    temp_file(92) = "Delay: " & Int(240 * slider / 6 + 80) & "ms"
-
-                Case 4
-                    temp_file = chorus_file
-
-                    If slider >= 3 Then
-                        temp_file(1) = "#CHORUS"
-                    Else
-                        temp_file(1) = "#FLANGER"
-
-                    End If
-
-                    If slider >= 3 Then
-                        temp_file(33) = "Copy: L1=0." & Int(50 + 50 / 6 * (6 - slider)) & "*L1+0." & Int(50 - 50 / 6 * (6 - slider)) & "*L99 R1=0." & Int(50 + 50 / 6 * (6 - slider)) & "*R1+0." & Int(50 - 50 / 6 * (6 - slider)) & "*R99"
-                        temp_file(22) = "Preamp: " & slider - 3 & "dB"
-                        temp_file(58) = "Delay: 33ms"
-                    Else
-                        temp_file(33) = "Copy: L1=0." & Int(50 + 50 / 6 * slider) & "*L1+0." & Int(50 - 50 / 6 * slider) & "*L99 R1=0." & Int(50 + 50 / 6 * slider) & "*R1+0." & Int(50 - 50 / 6 * slider) & "*R99"
-                        temp_file(22) = "Preamp: " & 6 - (slider * 2) & "dB"
-                        temp_file(58) = "Delay: 0ms"
-                    End If
-
-                    temp_file(27) = "Delay: 33ms"
-
-                    temp_file(66) = "Preamp: " & If(slider >= 3, 0, -57) & "dB		#set -57 to kill REVERB		12dB maximum"
-                    temp_file(71) = "Preamp: " & If(slider >= 3, 0, -57) & "dB		#set -57 to kill REVERB		12dB maximum"
-
-                    ' Only create bgfx thread for FLANGER (slider < 3), not for CHORUS
-                    If slider < 3 Then
-                        temp_thread = New System.Threading.Thread(AddressOf chorus_thread)
-                    End If
-
-
-                Case 5
-                    temp_file = gargle_file
-                    If slider >= 4 Then
-                        temp_file(1) = "#GARGLE"
-                        temp_file(12) = ""
-                    Else
-                        temp_file(1) = "#DISTORTION"
-                        temp_file(12) = "GraphicEQ: 1 " & 6 - (slider * 2) & "; 160 " & 6 - (slider * 2) & "; " & 2500 + (slider * 1833) & " " & 6 - (slider * 2) & "; 8000 -57"
-                    End If
-
-                    temp_file(22) = "Preamp: 0dB"
-
-                    ' Only create bgfx thread for GARGLE (slider >= 4), not for DISTORTION
-                    If slider >= 4 Then
-                        temp_thread = New System.Threading.Thread(AddressOf gargle_thread)
-                    End If
-
-                Case 6
-                    temp_file = eq_only_file
-            End Select
-            If slider5 >= 3 Then
-                temp_file(11) = "LoudnessCorrection: State 1 ReferenceLevel " & (slider5 - 6) * -1 - 12 - If(num > 1 And num <= 3, Math.Abs(slider - 3) * 2, 0) & " ReferenceOffset 10 Attenuation 1.0"
-                temp_file(13) = "Preamp: " & slider5 - 6 & "dB"
-            Else
-                temp_file(11) = "LoudnessCorrection: State 1 ReferenceLevel " & (slider5 * 2 - 9) * -1 - 12 - If(num > 1 And num <= 3, Math.Abs(slider - 3) * 2, 0) & " ReferenceOffset 10 Attenuation 1.0"
-                temp_file(13) = "Preamp: " & slider5 * 2 - 9 & "dB"
-            End If
-            If num = 1 Then
-                temp_file(11) = "LoudnessCorrection: State 1 ReferenceLevel " & (slider5 - 6) * -1 - 15 & " ReferenceOffset 10 Attenuation 1.0"
-            End If
-            Select Case num
-                Case 1, 2
-                    temp_file(14) = "GraphicEQ: 1 " & If(slider4 >= 3, slider4 * 2 - 6, slider4 * 6 - 18) & "; 160 " & If(slider2 >= 3, slider2 - 3, slider2 * 6 - 18) & "; 2500 " & If(slider3 >= 3, slider3 - 3, slider3 * 6 - 18) & "; 16000 " & If(slider4 >= 3, slider4 * 2 - 6, slider4 * 6 - 18)
-                Case Else
-                    temp_file(14) = "GraphicEQ: 1 " & If(slider4 >= 3, slider4 * 2 - 6, slider4 * 6 - 18) + 6 & "; 160 " & If(slider2 >= 3, slider2 - 3, slider2 * 6 - 18) + 3 & "; 2500 " & If(slider3 >= 3, slider3 - 3, slider3 * 6 - 18) & "; 16000 " & If(slider4 >= 3, slider4 * 2 - 6, slider4 * 6 - 18)
-            End Select
-
-
-            Select Case num
-
-                Case 6
-                Case Else
-
-                    temp_file(7) = "Device: all"
-                    temp_file(8) = ""
-                    temp_file(9) = ""
-                    temp_file(10) = ""
-                    temp_file(115) = "Device: all"
-                    temp_file(116) = ""
-                    temp_file(117) = ""
-                    Select Case slider6
-                        Case 0
-                            temp_file(8) = "Copy: L1=C R1=C" 'mono
-                            temp_file(9) = "Channel: L1 R1"
-                            temp_file(10) = "Preamp: 6dB"
-                            temp_file(116) = "Copy: C=0.25*L9+0.25*L19+0.25*R9+0.25*R19"
-                        Case 1
-                            temp_file(8) = "Copy: L1=L R1=R" 'stereo
-                            temp_file(9) = "Channel: L1 R1"
-                            temp_file(116) = "Copy: L=L9+L19 R=R9+R19"
-                        Case 2
-                            temp_file(8) = "Copy: L1=0.5*L+0.5*RL R1=0.5*R+0.5*RR" 'quad
-                            temp_file(9) = "Channel: L1 R1"
-                            temp_file(10) = "Preamp: 6dB"
-                            temp_file(116) = "Copy: L=L9+L19 R=R9+R19 RL=L9+L19 RR=R9+R19"
-                        Case 3
-                            temp_file(8) = "Copy: L1=0.33*L+0.33*C+0.33*RC R1=0.33*R+0.33*C+0.33*RC" 'surround
-                            temp_file(9) = "Channel: L1 R1"
-                            temp_file(10) = "Preamp: 6dB"
-                            temp_file(116) = "Copy: L=L9+L19 R=R9+R19 C=L19+R19 RC=L19+R19"
-                        Case 4
-                            temp_file(8) = "Copy: L1=0.25*L+0.25*C+0.25*SUB+0.25*SL R1=0.25*R+0.25*C+0.25*SUB+0.25*SR" '5.1
-                            temp_file(9) = "Channel: L1 R1"
-                            temp_file(10) = "Preamp: 6dB"
-                            temp_file(116) = "Copy: L=L9+L19 R=R9+R19 C=L19+R19 SUB=L9+R9 SL=L9+L19 SR=R9+R19"
-                        Case 5
-                            temp_file(8) = "Copy: L1=0.25*L+0.25*C+0.25*SUB+0.25*RL R1=0.25*R+0.25*C+0.25*SUB+0.25*RR" '6.1
-                            temp_file(9) = "Channel: L1 R1"
-                            temp_file(10) = "Preamp: 6dB"
-                            temp_file(116) = "Copy: L=L9+L19 R=R9+R19 C=L19+R19 SUB=L9+R9 RL=L9+L19 RR=R9+R19"
-                        Case 6
-                            temp_file(8) = "Copy: L1=0.2*L+0.2*C+0.2*SUB+0.2*SL+0.2*RL R1=0.2*R+0.2*C+0.2*SUB+0.2*SR+0.2*RR" '7.1
-                            temp_file(9) = "Channel: L1 R1"
-                            temp_file(10) = "Preamp: 6dB"
-                            temp_file(116) = "Copy: L=L9+L19 R=R9+R19 C=L19+R19 SUB=L9+R9 SL=L9+L19 SR=R9+R19 RL=L9+L19 RR=R9+R19"
-                    End Select
-
-            End Select
-
-            'save previous settings on top of vefx file
-            temp_file(0) = "#" & num & " " & slider & " " & slider2 & " " & slider3 & " " & slider4 & " " & slider5 & " " & slider6 & " " & bgfx_toggleb
-
-            Try
-                ' Signal existing thread to stop
-                SyncLock effectThreadLock
-                    effectThreadAbort = True
-                End SyncLock
-
-                ' Wait for previous thread to finish with timeout
-                Dim timeout As Integer = 0
-                While wait_for_thread2 AndAlso timeout < 50
-                    System.Threading.Thread.Sleep(10)
-                    timeout += 1
-                End While
-
-                System.IO.File.WriteAllLines(GetVefxFileName(), temp_file)
-
-                ' Reset abort flag and start new thread
-                SyncLock effectThreadLock
-                    effectThreadAbort = False
-                End SyncLock
-                temp_thread.Start()
-            Catch x As Exception
-            End Try
-
+        If num = 1 OrElse num = 2 Then
+            eqText = "GraphicEQ: 1 " & eqFilter & "; 160 " & eqLow & "; 2500 " & eqHigh & "; 16000 " & eqFilter
+        Else
+            eqText = "GraphicEQ: 1 " & (eqFilter + 6) & "; 160 " & (eqLow + 3) & "; 2500 " & eqHigh & "; 16000 " & eqFilter
         End If
+
+        Dim preampDb As Integer = If(slider5 >= 3, slider5 - 6, slider5 * 2 - 9)
+        Dim referenceLevel As Integer
+        If slider5 >= 3 Then
+            referenceLevel = (slider5 - 6) * -1 - 12 - If(num > 1 AndAlso num <= 3, Math.Abs(slider - 3) * 2, 0)
+        Else
+            referenceLevel = (slider5 * 2 - 9) * -1 - 12 - If(num > 1 AndAlso num <= 3, Math.Abs(slider - 3) * 2, 0)
+        End If
+        If num = 1 Then
+            referenceLevel = (slider5 - 6) * -1 - 15
+        End If
+
+        lines.Add("#" & num & " " & slider & " " & slider2 & " " & slider3 & " " & slider4 & " " & slider5 & " " & slider6 & " " & bgfx)
+        lines.Add("# VEFX generated effect config")
+        lines.Add("Device: all")
+        lines.Add("LoudnessCorrection: State 1 ReferenceLevel " & referenceLevel & " ReferenceOffset 10 Attenuation 1.0")
+        lines.Add("Preamp: " & preampDb & "dB")
+        lines.Add(eqText)
+
+        If num = 6 Then
+            Return lines.ToArray()
+        End If
+
+        Select Case slider6
+            Case 0
+                lines.Add("Copy: L1=C R1=C")
+            Case 1
+                lines.Add("Copy: L1=L R1=R")
+            Case 2
+                lines.Add("Copy: L1=0.5*L+0.5*RL R1=0.5*R+0.5*RR")
+            Case 3
+                lines.Add("Copy: L1=0.33*L+0.33*C+0.33*RC R1=0.33*R+0.33*C+0.33*RC")
+            Case 4
+                lines.Add("Copy: L1=0.25*L+0.25*C+0.25*SUB+0.25*SL R1=0.25*R+0.25*C+0.25*SUB+0.25*SR")
+            Case 5
+                lines.Add("Copy: L1=0.25*L+0.25*C+0.25*SUB+0.25*RL R1=0.25*R+0.25*C+0.25*SUB+0.25*RR")
+            Case 6
+                lines.Add("Copy: L1=0.2*L+0.2*C+0.2*SUB+0.2*SL+0.2*RL R1=0.2*R+0.2*C+0.2*SUB+0.2*SR+0.2*RR")
+        End Select
+
+        lines.Add("Channel: L1 R1")
+        If slider6 <> 1 Then
+            lines.Add("Preamp: 6dB")
+        End If
+        lines.Add("Convolution: " & System.IO.Path.GetFileName(GetStaticIrPath(num, slider)))
+        lines.Add("Copy: L9=L1 R9=R1")
+        lines.Add("Copy: L19=0 R19=0")
+
+        Select Case slider6
+            Case 0
+                lines.Add("Copy: C=0.25*L9+0.25*L19+0.25*R9+0.25*R19")
+            Case 1
+                lines.Add("Copy: L=L9+L19 R=R9+R19")
+            Case 2
+                lines.Add("Copy: L=L9+L19 R=R9+R19 RL=L9+L19 RR=R9+R19")
+            Case 3
+                lines.Add("Copy: L=L9+L19 R=R9+R19 C=L19+R19 RC=L19+R19")
+            Case 4
+                lines.Add("Copy: L=L9+L19 R=R9+R19 C=L19+R19 SUB=L9+R9 SL=L9+L19 SR=R9+R19")
+            Case 5
+                lines.Add("Copy: L=L9+L19 R=R9+R19 C=L19+R19 SUB=L9+R9 RL=L9+L19 RR=R9+R19")
+            Case 6
+                lines.Add("Copy: L=L9+L19 R=R9+R19 C=L19+R19 SUB=L9+R9 SL=L9+L19 SR=R9+R19 RL=L9+L19 RR=R9+R19")
+        End Select
+
+        Return lines.ToArray()
+    End Function
+
+    Private Sub WriteVefxConfig(lines As String(), worker As System.Threading.Thread)
+        SyncLock effectThreadLock
+            effectThreadAbort = True
+        End SyncLock
+
+        Dim timeout As Integer = 0
+        While wait_for_thread2 AndAlso timeout < 50
+            System.Threading.Thread.Sleep(10)
+            timeout += 1
+        End While
+
+        System.IO.File.WriteAllLines(GetVefxFileName(), lines)
+
+        SyncLock effectThreadLock
+            effectThreadAbort = False
+        End SyncLock
+        If worker IsNot Nothing Then
+            worker.Start()
+        End If
+    End Sub
+
+    Public Sub writetostuff(num As Integer, slider As Integer, slider2 As Integer, slider3 As Integer, slider4 As Integer, slider5 As Integer, slider6 As Integer)
+        Dim attempt As Integer
+        temp_thread = Nothing
+        check_config()
+
+        If effector_on = 0 Then
+            For attempt = 1 To 3
+                Try
+                    System.IO.File.WriteAllText(GetVefxFileName(), "")
+                    Exit For
+                Catch ex As Exception
+                    If attempt = 3 Then
+                        MsgBox("Unable to clear the Equalizer APO VEFX config: " & ex.Message, MsgBoxStyle.Exclamation)
+                    End If
+                End Try
+            Next
+            Return
+        End If
+
+        Dim isStaticEffect As Boolean = num = 1 OrElse num = 2 OrElse num = 3 OrElse num = 6 OrElse
+            (num = 4 AndAlso slider >= 3) OrElse (num = 5 AndAlso slider < 4)
+        If isStaticEffect Then
+            For attempt = 1 To 3
+                Try
+                    temp_file = BuildStaticConvolutionConfig(num, slider, slider2, slider3, slider4, slider5, slider6, bgfx_toggleb)
+                    WriteVefxConfig(temp_file, Nothing)
+                    Exit For
+                Catch ex As Exception
+                    If attempt = 3 Then
+                        MsgBox("Unable to apply the static VEFX convolution config: " & ex.Message, MsgBoxStyle.Exclamation)
+                    End If
+                End Try
+            Next
+            Return
+        End If
+
+        Select Case num
+            Case 4
+                temp_file = DirectCast(liveFlangerConfig.Clone(), String())
+                temp_file(1) = "#FLANGER"
+                temp_file(33) = "Copy: L1=0." & Int(50 + 50 / 6 * slider) & "*L1+0." & Int(50 - 50 / 6 * slider) & "*L99 R1=0." & Int(50 + 50 / 6 * slider) & "*R1+0." & Int(50 - 50 / 6 * slider) & "*R99"
+                temp_file(22) = "Preamp: " & 6 - slider * 2 & "dB"
+                temp_file(27) = "Delay: 33ms"
+                temp_file(58) = "Delay: 0ms"
+                temp_file(66) = "Preamp: -57dB"
+                temp_file(71) = "Preamp: -57dB"
+                temp_thread = New System.Threading.Thread(AddressOf chorus_thread)
+
+            Case 5
+                temp_file = DirectCast(liveGargleConfig.Clone(), String())
+                temp_file(1) = "#GARGLE"
+                temp_file(12) = ""
+                temp_file(22) = "Preamp: 0dB"
+                temp_thread = New System.Threading.Thread(AddressOf gargle_thread)
+
+            Case Else
+                Return
+        End Select
+
+        Dim volumePreamp As Integer = If(slider5 >= 3, slider5 - 6, slider5 * 2 - 9)
+        Dim referenceLevel As Integer = -volumePreamp - 12
+        temp_file(11) = "LoudnessCorrection: State 1 ReferenceLevel " & referenceLevel & " ReferenceOffset 10 Attenuation 1.0"
+        temp_file(13) = "Preamp: " & volumePreamp & "dB"
+
+        Dim eqFilter As Integer = If(slider4 >= 3, slider4 * 2 - 6, slider4 * 6 - 18)
+        Dim eqLow As Integer = If(slider2 >= 3, slider2 - 3, slider2 * 6 - 18)
+        Dim eqHigh As Integer = If(slider3 >= 3, slider3 - 3, slider3 * 6 - 18)
+        temp_file(14) = "GraphicEQ: 1 " & (eqFilter + 6) & "; 160 " & (eqLow + 3) & "; 2500 " & eqHigh & "; 16000 " & eqFilter
+
+        temp_file(7) = "Device: all"
+        temp_file(8) = ""
+        temp_file(9) = ""
+        temp_file(10) = ""
+        temp_file(115) = "Device: all"
+        temp_file(116) = ""
+        temp_file(117) = ""
+        Select Case slider6
+            Case 0
+                temp_file(8) = "Copy: L1=C R1=C"
+                temp_file(9) = "Channel: L1 R1"
+                temp_file(10) = "Preamp: 6dB"
+                temp_file(116) = "Copy: C=0.25*L9+0.25*L19+0.25*R9+0.25*R19"
+            Case 1
+                temp_file(8) = "Copy: L1=L R1=R"
+                temp_file(9) = "Channel: L1 R1"
+                temp_file(116) = "Copy: L=L9+L19 R=R9+R19"
+            Case 2
+                temp_file(8) = "Copy: L1=0.5*L+0.5*RL R1=0.5*R+0.5*RR"
+                temp_file(9) = "Channel: L1 R1"
+                temp_file(10) = "Preamp: 6dB"
+                temp_file(116) = "Copy: L=L9+L19 R=R9+R19 RL=L9+L19 RR=R9+R19"
+            Case 3
+                temp_file(8) = "Copy: L1=0.33*L+0.33*C+0.33*RC R1=0.33*R+0.33*C+0.33*RC"
+                temp_file(9) = "Channel: L1 R1"
+                temp_file(10) = "Preamp: 6dB"
+                temp_file(116) = "Copy: L=L9+L19 R=R9+R19 C=L19+R19 RC=L19+R19"
+            Case 4
+                temp_file(8) = "Copy: L1=0.25*L+0.25*C+0.25*SUB+0.25*SL R1=0.25*R+0.25*C+0.25*SUB+0.25*SR"
+                temp_file(9) = "Channel: L1 R1"
+                temp_file(10) = "Preamp: 6dB"
+                temp_file(116) = "Copy: L=L9+L19 R=R9+R19 C=L19+R19 SUB=L9+R9 SL=L9+L19 SR=R9+R19"
+            Case 5
+                temp_file(8) = "Copy: L1=0.25*L+0.25*C+0.25*SUB+0.25*RL R1=0.25*R+0.25*C+0.25*SUB+0.25*RR"
+                temp_file(9) = "Channel: L1 R1"
+                temp_file(10) = "Preamp: 6dB"
+                temp_file(116) = "Copy: L=L9+L19 R=R9+R19 C=L19+R19 SUB=L9+R9 RL=L9+L19 RR=R9+R19"
+            Case 6
+                temp_file(8) = "Copy: L1=0.2*L+0.2*C+0.2*SUB+0.2*SL+0.2*RL R1=0.2*R+0.2*C+0.2*SUB+0.2*SR+0.2*RR"
+                temp_file(9) = "Channel: L1 R1"
+                temp_file(10) = "Preamp: 6dB"
+                temp_file(116) = "Copy: L=L9+L19 R=R9+R19 C=L19+R19 SUB=L9+R9 SL=L9+L19 SR=R9+R19 RL=L9+L19 RR=R9+R19"
+        End Select
+
+        temp_file(0) = "#" & num & " " & slider & " " & slider2 & " " & slider3 & " " & slider4 & " " & slider5 & " " & slider6 & " " & bgfx_toggleb
+        For attempt = 1 To 3
+            Try
+                WriteVefxConfig(temp_file, temp_thread)
+                Exit For
+            Catch ex As Exception
+                If attempt = 3 Then
+                    MsgBox("Unable to update the Equalizer APO VEFX config: " & ex.Message, MsgBoxStyle.Exclamation)
+                End If
+            End Try
+        Next
     End Sub
 
     Private Sub gargle_thread()
